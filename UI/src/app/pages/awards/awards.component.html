@@ -1,0 +1,14 @@
+<main class="awards-page">
+  <header><div><span class="eyebrow">GESTIONE PODIO</span><h1>Premiazioni <span>{{categories.length}}</span></h1><p>{{competitionName}}</p></div><a routerLink="/categories">Categorie</a></header>
+  <div class="tools"><label for="award-search">Cerca categoria, atleta o società<input id="award-search" type="search" [(ngModel)]="search" placeholder="Cerca…"></label><span *ngIf="updatedAt">Aggiornato alle {{updatedAt | date:'HH:mm:ss'}}<small>Aggiornamento automatico ogni 15 secondi</small></span></div>
+  <p *ngIf="error" class="error" role="alert">{{error}}</p>
+  <p *ngIf="loading" class="empty" role="status">Caricamento classifiche…</p>
+  <div *ngIf="!loading && !filtered.length" class="empty"><h2>{{search ? 'Nessun risultato' : 'Nessuna categoria da premiare'}}</h2><p>Le classifiche compariranno dopo la conferma nella pagina Categorie.</p></div>
+  <article *ngFor="let category of filtered; trackBy: trackCategory">
+    <div class="category-header"><div><span class="code">{{category.id}}</span><span class="tatami" *ngIf="category.tatami">Tatami {{category.tatami}}</span><h2>{{category.label}}</h2></div><span class="pending">Da premiare</span></div>
+    <ol class="podium"><li *ngFor="let athlete of category.podium"><span class="position" [class.gold]="athlete.position === 1" [class.silver]="athlete.position === 2" [class.bronze]="athlete.position === 3">{{athlete.position}}°</span><div><strong>{{athlete.name}}</strong><small>{{athlete.club}}</small></div></li></ol>
+    <p *ngIf="!category.podium.length" class="error">Classifica non disponibile. Verifica in segreteria.</p>
+    <footer><button type="button" [disabled]="saving || !category.podium.length" (click)="selected = category">Segna come premiata</button></footer>
+  </article>
+  <div *ngIf="selected" class="confirm-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="award-confirm-title" class="confirm-dialog"><h2 id="award-confirm-title">Premiazione completata?</h2><p><strong>{{selected.id}}</strong> · {{selected.label}}</p><p>La categoria scomparirà dall’elenco delle premiazioni in attesa.</p><div><button type="button" class="cancel" [disabled]="saving" (click)="selected = null">Annulla</button><button type="button" [disabled]="saving" (click)="complete()">{{saving ? 'Salvataggio…' : 'Conferma premiata'}}</button></div></section></div>
+</main>

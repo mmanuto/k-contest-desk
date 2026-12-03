@@ -33,7 +33,8 @@ export const categoryStatus = {
   OPEN: "CAT_OPEN",
   DOING: "CAT_DOING",
   CLOSED: "CAT_CLOSED",
-  AWARD: "CAT_AWARD"
+  AWARD: "CAT_AWARD",
+  AWARDED: "CAT_AWARDED"
 } as const;
 
 export const categoryPhase = {

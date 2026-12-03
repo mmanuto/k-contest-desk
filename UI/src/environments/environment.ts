@@ -6,7 +6,7 @@ export const environment = {
   production: false,
   IMAGES_WEBROOT: "http://localhost:4200/backend/webroot/resources/",
   ISCRIZIONI_URL: "https://www.iscrizionicsenveneto.it/apiV2/",
-  BASEAPPURL: "http://localhost:4200/ApiV2/",
+  BASEAPPURL: '/ApiV2/',
   DISPLYINFO_URL: "http://localhost:4200/displayinfo"
 };
 

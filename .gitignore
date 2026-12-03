@@ -30,3 +30,6 @@ Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
+# Local demo setting (shared by web requests and the workers)
+/ApiV2/config/demo-mode.active
+/ApiV2/config/demo-mode.lock

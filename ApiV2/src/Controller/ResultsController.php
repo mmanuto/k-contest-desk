@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Controller;
 use RestApi\Controller\ApiController;
 use Cake\Core\Configure;
+use Cake\Log\Log;
+use Cake\ORM\Table;
 
 Configure::load('constants');
 
@@ -119,36 +121,10 @@ class ResultsController extends ApiController
 
             if ($this->ResultsJudgedPanel->save($scoreRecord)) {
 
-                // CHECK: Se stiamo votando uno SPAREGGIO
-                $tieBreakRound = Configure::read('ROUND_KATA_SPAREGGIO'); // es. 99
-
-                if ($scoreRecord->round == $tieBreakRound) {
-                    
-                    // Controlliamo se tutti gli atleti dello spareggio hanno ricevuto il voto
-                    $countPending = $this->ResultsJudgedPanel->find()
-                        ->where([
-                            'categorycode_id' => $scoreRecord->categorycode_id,
-                            'round' => $tieBreakRound,
-                            'total_score IS NULL'
-                        ])
-                        ->count();
-
-                    if ($countPending == 0) {
-                        // --- SPAREGGIO CONCLUSO ---
-                        // 1. Calcoliamo chi ha vinto lo spareggio
-                        $this->_resolveTieBreak($scoreRecord->categorycode_id);
-                        
-                        // 2. Opzionale: Possiamo rimettere lo stato in "READY_FOR_BRACKETS" o simile
-                        // In realtà, la prossima volta che l'admin clicca "Genera Tabellone",
-                        // _checkTies vedrà che le stats sono diverse (perché abbiamo aggiornato i ranking manuali) 
-                        // o useremo una logica per ignorare lo spareggio passato.
-                    }
-                }else{
-                    // CONTROLLO AVANZAMENTO: Dopo ogni salvataggio, controlliamo se la fase deve avanzare
-                    $this->_checkAndAdvancePhase($data['categorycode_id']);
+                $stateRecord = $this->_findStateRecord($scoreRecord->categorycode_id);
+                if ($stateRecord) {
+                    $this->_checkAndAdvancePhase($stateRecord);
                 }
-
-                
 
                 $this->apiResponse['success'] = true;
                 $this->apiResponse['message'] =  'Punteggio salvato.';
@@ -178,7 +154,7 @@ class ResultsController extends ApiController
         $category = $this->Categorycodes->get($categorycode_id);
         
         // Contiamo quanti atleti c'erano nel turno di qualifica per applicare la regola Marrone/Nera
-        $totalAthletes = $this->ResultsJudgedPanel->find()
+        $totalAthletes = $this->_activeResults($this->ResultsJudgedPanel)
             ->where(['categorycode_id' => $categorycode_id, 'round' => $qualRound])
             ->count();
 
@@ -188,7 +164,7 @@ class ResultsController extends ApiController
         }
 
         // 2. RECUPERA RISULTATI SPAREGGIO
-        $tieResults = $this->ResultsJudgedPanel->find()
+        $tieResults = $this->_activeResults($this->ResultsJudgedPanel)
             ->where(['categorycode_id' => $categorycode_id, 'round' => $tieBreakRound])
             ->toArray();
 
@@ -223,7 +199,7 @@ class ResultsController extends ApiController
             $newRank = $limit + $index;
 
             // Trovo il record originale nel round di qualifica
-            $originalRecord = $this->ResultsJudgedPanel->find()
+            $originalRecord = $this->_activeResults($this->ResultsJudgedPanel)
                 ->where([
                     'categorycode_id' => $categorycode_id,
                     'round' => $qualRound,
@@ -789,19 +765,31 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
     /**
      * Calcola la classifica per il percorso (Tempo minore = Migliore)
      */
-    private function _calculateTimedRankings($categorycode_id) {
-        $this->loadModel('ResultsTimed');
-        
-        $results = $this->ResultsTimed->find()
-            ->where(['categorycode_id' => $categorycode_id, 'total_time IS NOT NULL'])
-            ->order(['total_time' => 'ASC']) // ASC: Tempo minore vince
-            ->toArray();
+    private function _activeResults(Table $results)
+    {
+        $inscriptions = $results->getAssociation('AthleteInscriptions')->getTarget();
+        $activeIds = $inscriptions->find()
+            ->select(['id'])
+            ->where(['deleted' => 0]);
 
+        return $results->find()
+            ->where([$results->aliasField('athlete_inscription_id') . ' IN' => $activeIds]);
+    }
+
+    private function _rankableTimedResults($categorycode_id)
+    {
+        $this->loadModel('ResultsTimed');
+
+        return $this->_activeResults($this->ResultsTimed)
+            ->where(['categorycode_id' => $categorycode_id, 'total_time IS NOT NULL'])
+            ->order(['total_time' => 'ASC', 'id' => 'ASC']);
+    }
+
+    private function _calculateTimedRankings($categorycode_id) {
         $rank = 0;
-        foreach ($results as $res) {
-            $rank++; // Qui puoi implementare logica Dense Rank se vuoi gestiore pari merito
-            $res->pool_ranking = $rank; // Assumi che ResultsTimed abbia colonna 'rank' o 'pool_ranking'
-            $this->ResultsTimed->save($res);
+        foreach ($this->_rankableTimedResults($categorycode_id) as $result) {
+            $result->pool_ranking = ++$rank;
+            $this->ResultsTimed->save($result);
         }
     }
 
@@ -809,30 +797,23 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
      * Copia la classifica finale in AthleteInscriptions
      */
     public function finalizeTimedCategory() {
-        $this->loadModel('ResultsTimed');
         $this->loadModel('AthleteInscriptions');
-        $this->loadModel('TatamiAssignments');
 
-        $data = $this->request->getData();
+        $categorycode_id = $this->request->getData('categorycode_id');
+        $stateRecord = $this->_findStateRecord($categorycode_id);
 
-        $results = $this->ResultsTimed->find()
-            ->where(['categorycode_id' => $data['categorycode_id']])
-            ->all();
+        $this->AthleteInscriptions->getConnection()->transactional(function () use ($categorycode_id, $stateRecord) {
+            $rank = 0;
+            foreach ($this->_rankableTimedResults($categorycode_id) as $result) {
+                $inscription = $this->AthleteInscriptions->get($result->athlete_inscription_id);
+                $inscription->final_ranking = ++$rank;
+                $this->AthleteInscriptions->saveOrFail($inscription);
+            }
+            $this->_updatePhase($stateRecord, Configure::read('PHASE_FINALIZED'));
+        });
 
-        foreach ($results as $res) {
-            $inscription = $this->AthleteInscriptions->get($res->athlete_inscription_id);
-            $inscription->final_ranking = $res->pool_ranking; // O pool_ranking
-            $this->AthleteInscriptions->save($inscription);
-        }
-
-        $stateRecord = $this->TatamiAssignments->find()
-            ->where(['categorycode_id' => $data['categorycode_id']])
-            ->first();
-
-        $this->_updatePhase($stateRecord, Configure::read('PHASE_FINALIZED'));
         $this->apiResponse['success'] = true;
         $this->apiResponse['message'] = 'Classifica stilata';
-
     }
 
     /**
@@ -928,6 +909,21 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
             }
         }
 
+        if ($current_phase === Configure::read('PHASE_AWAITING_TIEBREAK')) {
+            $pending = $this->_activeResults($this->ResultsJudgedPanel)
+                ->where([
+                    'categorycode_id' => $categorycode_id,
+                    'round' => Configure::read('ROUND_KATA_SPAREGGIO'),
+                    'total_score IS NULL',
+                ])
+                ->count();
+
+            if ($pending === 0) {
+                $this->_resolveTieBreak($categorycode_id);
+                return Configure::read('JUDGING_FINALIZING');
+            }
+        }
+
         // --- LOGICA 2: AVANZAMENTO (Check fine turno) ---
         // (Eseguita solo se siamo già in JUDGING_PANEL)
         if ($current_phase == Configure::read('PHASE_JUDGING_PANEL')) {
@@ -939,7 +935,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
                 ->where(['categorycode_id' => $categorycode_id, 'deleted' => 0])
                 ->count();
             
-            $scored_count = $this->ResultsJudgedPanel->find()
+            $scored_count = $this->_activeResults($this->ResultsJudgedPanel)
                 ->where([
                     'categorycode_id' => $categorycode_id, 
                     'round' => Configure::read('ROUND_KATA_QUALIFICA'), 
@@ -965,7 +961,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
                 ->count();
             
             // Conta quanti hanno un tempo totale
-            $timed_count = $this->ResultsTimed->find()
+            $timed_count = $this->_activeResults($this->ResultsTimed)
                 ->where([
                     'categorycode_id' => $categorycode_id,
                     'total_time IS NOT NULL'
@@ -1016,7 +1012,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
         $this->loadModel('ResultsJudgedPanel');
 
         // 1. Recupera tutti i risultati (senza ordinamento SQL, lo facciamo in PHP)
-        $results = $this->ResultsJudgedPanel->find()
+        $results = $this->_activeResults($this->ResultsJudgedPanel)
             ->where([
                 'categorycode_id' => $categorycode_id,
                 'round' => Configure::read('ROUND_KATA_QUALIFICA'),
@@ -1571,8 +1567,8 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
     {
         $this->loadModel('ResultsJudgedPanel');
 
-        return $this->ResultsJudgedPanel->find()
-            ->where(['categorycode_id' => $categorycode_id, 'round' => Configure::read('ROUND_KATA_QUALIFICA')])
+        return $this->_activeResults($this->ResultsJudgedPanel)
+            ->where(['categorycode_id' => $categorycode_id, 'round' => Configure::read('ROUND_KATA_QUALIFICA'), 'total_score IS NOT NULL'])
             ->order(['pool_ranking' => 'ASC', 'total_score' => 'DESC'])
             ->toArray();
     }
@@ -1602,7 +1598,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
                 
             // GARA FINITA: Calcola podio e chiudi
 
-            $panel_entries = $this->ResultsJudgedPanel->find()
+            $panel_entries = $this->_activeResults($this->ResultsJudgedPanel)
                 ->where([
                     'categorycode_id' => $data['categorycode_id'], 
                     'round' => Configure::read('ROUND_KATA_QUALIFICA'), 
@@ -1708,7 +1704,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
 
             if($category->grado == 'Marrone/Nera'){
 
-                $scored_count = $this->ResultsJudgedPanel->find()
+                $scored_count = $this->_activeResults($this->ResultsJudgedPanel)
                 ->where([
                     'categorycode_id' => $categorycode_id, 
                     'round' => Configure::read('ROUND_KATA_QUALIFICA'), 
@@ -1723,9 +1719,8 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
             }
 
         
-            return $this->ResultsJudgedPanel->find('all', [
-            'contain' => ['AthleteInscriptions' =>['Athletes' => ['Clubs']]] 
-            ])
+            return $this->_activeResults($this->ResultsJudgedPanel)
+            ->contain(['AthleteInscriptions' => ['Athletes' => ['Clubs']]])
             ->where(['ResultsJudgedPanel.categorycode_id' => $categorycode_id, 'round' => Configure::read('ROUND_KATA_QUALIFICA')])
             ->order(['pool_ranking' => 'ASC'])
             ->limit($limit)
@@ -1733,9 +1728,8 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
 
         }
 
-        return $this->ResultsJudgedPanel->find('all', [
-            'contain' => ['AthleteInscriptions' =>['Athletes' => ['Clubs']]]
-        ])
+        return $this->_activeResults($this->ResultsJudgedPanel)
+        ->contain(['AthleteInscriptions' => ['Athletes' => ['Clubs']]])
         ->where(['ResultsJudgedPanel.categorycode_id' => $categorycode_id])
         ->order(['pool_ranking' => 'ASC'])
         ->toArray();   
@@ -1749,7 +1743,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
     {
         $this->loadModel('ResultsTimed');
 
-        return $this->ResultsTimed->find()
+        return $this->_activeResults($this->ResultsTimed)
             ->contain([
                 'AthleteInscriptions' => ['Athletes' => ['Clubs']]
             ])
@@ -1832,13 +1826,13 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
             $competitionId = $competitions[0]->id;
             $result = $this->TatamiAssignments->getConnection()->transactional(function ($connection) use ($categoryId, $competitionId) {
                 $rows = $connection->execute(
-                    'SELECT id, status FROM tatami_assignments WHERE categorycode_id = :category AND competition_id = :competition FOR UPDATE',
-                    ['category' => $categoryId, 'competition' => $competitionId]
+                    'SELECT id, status FROM tatami_assignments WHERE categorycode_id = :category FOR UPDATE',
+                    ['category' => $categoryId]
                 )->fetchAll('assoc');
                 if (count($rows) !== 1) {
                     throw new \RuntimeException('Assegnazione categoria non univoca.');
                 }
-                if ($rows[0]['status'] === 'CAT_AWARD') {
+                if (in_array($rows[0]['status'], ['CAT_AWARD', 'CAT_AWARDED'], true)) {
                     return ['already_confirmed' => true];
                 }
                 if ($rows[0]['status'] !== 'CAT_CLOSED') {
@@ -1866,7 +1860,7 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
                 $assignment = $this->TatamiAssignments->get($rows[0]['id']);
                 $assignment->status = 'CAT_AWARD';
                 $this->TatamiAssignments->saveOrFail($assignment);
-                $event = $this->SyncOutbox->newEntity([
+                $outboxId = $this->SyncOutbox->enqueue([
                     'event_type' => 'CATEGORY_RANKING_CONFIRMED',
                     'endpoint' => 'athleteInscriptions/updateCategoryRanking',
                     'payload' => [
@@ -1877,12 +1871,13 @@ private function _createRepechageChain($categoryId, $winnerId, $repechageRoundCo
                     'status' => 'PENDING',
                     'attempts' => 0,
                 ]);
-                $this->SyncOutbox->saveOrFail($event);
-                return ['already_confirmed' => false, 'sync_outbox_id' => $event->id];
+                return ['already_confirmed' => false, 'sync_outbox_id' => $outboxId];
             });
             $this->apiResponse['success'] = true;
             $this->apiResponse['data'] = $result;
-            $this->apiResponse['message'] = 'Classifica confermata. Invio online accodato.';
+            $this->apiResponse['message'] = ($result['sync_outbox_id'] ?? null) !== null
+                ? 'Classifica confermata. Invio online accodato.'
+                : 'Classifica confermata in locale.';
         } catch (\Throwable $exception) {
             $this->apiResponse['success'] = false;
             $this->apiResponse['message'] = $exception->getMessage();

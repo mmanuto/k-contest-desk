@@ -290,6 +290,13 @@ class AthleteInscriptionsController extends ApiController
         try {
             $outboxId = $connection->transactional(
                 function () use ($request) {
+                    $athleteInscription =
+                        $this->AthleteInscriptions->get($request['id']);
+
+                    if ($athleteInscription->categorycode_id !== $request['categorycode_id']) {
+                        throw new \InvalidArgumentException('Iscrizione non appartenente alla categoria.');
+                    }
+
                     $categoryStatus = $this->TatamiAssignments
                         ->find()
                         ->where([
@@ -332,15 +339,13 @@ class AthleteInscriptionsController extends ApiController
                         }
                     }
 
-                    $athleteInscription =
-                        $this->AthleteInscriptions->get($request['id']);
-
                     $athleteInscription->deleted = 1;
+                    $athleteInscription->final_ranking = null;
 
                     $this->AthleteInscriptions
                         ->saveOrFail($athleteInscription);
 
-                    $outbox = $this->SyncOutbox->newEntity([
+                    $outboxId = $this->SyncOutbox->enqueue([
                         'event_type' =>
                             'ATHLETE_INSCRIPTION_DELETED',
                         'endpoint' =>
@@ -352,14 +357,12 @@ class AthleteInscriptionsController extends ApiController
                         'attempts' => 0,
                     ]);
 
-                    $this->SyncOutbox->saveOrFail($outbox);
-
-                    return $outbox->id;
+                    return $outboxId;
                 }
             );
 
             $this->apiResponse['success'] = true;
-            $this->apiResponse['sync_queued'] = true;
+            $this->apiResponse['sync_queued'] = $outboxId !== null;
             $this->apiResponse['sync_outbox_id'] = $outboxId;
         } catch (\Throwable $exception) {
             $this->log(
@@ -432,7 +435,7 @@ class AthleteInscriptionsController extends ApiController
                             (bool)$athleteInscription->accorpamento,
                     ];
 
-                    $outbox = $this->SyncOutbox->newEntity([
+                    $outboxId = $this->SyncOutbox->enqueue([
                         'event_type' =>
                             'ATHLETE_INSCRIPTION_CATEGORY_UPDATED',
                         'endpoint' =>
@@ -442,14 +445,12 @@ class AthleteInscriptionsController extends ApiController
                         'attempts' => 0,
                     ]);
 
-                    $this->SyncOutbox->saveOrFail($outbox);
-
-                    return $outbox->id;
+                    return $outboxId;
                 }
             );
 
             $this->apiResponse['success'] = true;
-            $this->apiResponse['sync_queued'] = true;
+            $this->apiResponse['sync_queued'] = $outboxId !== null;
             $this->apiResponse['sync_outbox_id'] = $outboxId;
         } catch (\Throwable $exception) {
             $this->log(
@@ -513,7 +514,7 @@ class AthleteInscriptionsController extends ApiController
                     */
                     $payload = $newInscription->toArray();
 
-                    $outbox = $this->SyncOutbox->newEntity([
+                    $outboxId = $this->SyncOutbox->enqueue([
                         'event_type' => 'ATHLETE_INSCRIPTION_CREATED',
                         'endpoint' => 'athleteInscriptions/addInscription',
                         'payload' => $payload,
@@ -521,18 +522,16 @@ class AthleteInscriptionsController extends ApiController
                         'attempts' => 0,
                     ]);
 
-                    $this->SyncOutbox->saveOrFail($outbox);
-
                     return [
                         'inscription' => $newInscription,
-                        'outbox_id' => $outbox->id,
+                        'outbox_id' => $outboxId,
                     ];
                 }
             );
 
             $this->apiResponse['success'] = true;
             $this->apiResponse['data'] = $result['inscription'];
-            $this->apiResponse['sync_queued'] = true;
+            $this->apiResponse['sync_queued'] = $result['outbox_id'] !== null;
             $this->apiResponse['sync_outbox_id'] = $result['outbox_id'];
         } catch (\Throwable $exception) {
             $this->log(

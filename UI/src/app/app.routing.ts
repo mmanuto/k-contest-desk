@@ -16,6 +16,7 @@ export const routes: Routes = [
     canActivate: [AuthGuard],
     canActivateChild: [AuthGuard],
     children:[
+      { path: 'premiazioni', loadChildren: () => import('./pages/awards/awards.module').then(m => m.AwardsModule)},
       { path: '', loadChildren: () => import('./pages/dashboard/dashboard.module').then(m => m.DashboardModule), data: { breadcrumb: 'Dashboard' }  },          
       { path: 'categories', loadChildren: () => import('./pages/categories/categories.module').then(m => m.CategoriesModule)},
       { path: 'tatami', loadChildren: () => import('./pages/tatami/tatami.module').then(m => m.TatamiModule)},

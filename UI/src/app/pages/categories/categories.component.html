@@ -97,6 +97,7 @@
                             <span *ngIf="category.status == categoryStatus.BACKLOG" class="badge badge-status backlog">Non assegnata</span>
                             <span *ngIf="category.status == categoryStatus.CLOSED" class="badge badge-status closed">Chiusa</span>
                             <span *ngIf="category.status == categoryStatus.AWARD" class="badge badge-success">Da premiare</span>
+                            <span *ngIf="category.status == categoryStatus.AWARDED" class="badge badge-secondary">Premiata</span>
                             
                             <span *ngIf="category.tatami" class="badge badge-info ml-2 py-1 px-2">
                                 <i class="fa fa-desktop mr-1"></i> {{category.tatami}}
@@ -105,7 +106,7 @@
                         <td class="align-middle text-right pr-4">
     <div class="action-wrapper">
         
-        <button *ngIf="category.status == categoryStatus.CLOSED || category.status == categoryStatus.AWARD" type="button"
+        <button *ngIf="category.status == categoryStatus.CLOSED || category.status == categoryStatus.AWARD || category.status == categoryStatus.AWARDED" type="button"
                 class="btn btn-warning btn-pill-action rounded-pill box-shadow hover-lift" 
                 (click)="openRankingModal(category)">
             <i class="fa fa-trophy mr-1"></i> Classifica
@@ -117,7 +118,7 @@
             Tabellone
         </button>
 
-        <button *ngIf="category.status != categoryStatus.CLOSED && category.status != categoryStatus.AWARD" type="button"
+        <button *ngIf="category.status != categoryStatus.CLOSED && category.status != categoryStatus.AWARD && category.status != categoryStatus.AWARDED" type="button"
                 class="btn-circle-utility btn-assign" 
                 (click)="openTatamiModal(category.id)" 
                 title="Assegna a Tatami">
@@ -163,7 +164,7 @@
                         <div class="card-body pt-0 scroll-categories">
                             <div class="list-group list-group-flush">
                                 <div *ngFor="let category of tatami.userCategories" 
-                                     [hidden]="category.status == categoryStatus.CLOSED || category.status == categoryStatus.AWARD"
+                                     [hidden]="category.status == categoryStatus.CLOSED || category.status == categoryStatus.AWARD || category.status == categoryStatus.AWARDED"
                                      class="list-group-item px-0 border-0 d-flex align-items-start mb-2">
                                     <span class="badge mr-2 mt-1 py-1 px-2" [ngClass]="{
                                         'badge-success': category.status == categoryStatus.TODO,
@@ -186,7 +187,7 @@
                         </div>
                         <div class="card-body pt-0">
                             <div *ngFor="let category of tatami.userCategories">
-                                <div *ngIf="category.status == categoryStatus.CLOSED || category.status == categoryStatus.AWARD" class="d-flex align-items-center mb-1">
+                                <div *ngIf="category.status == categoryStatus.CLOSED || category.status == categoryStatus.AWARD || category.status == categoryStatus.AWARDED" class="d-flex align-items-center mb-1">
                                     <i class="fa fa-check-circle text-danger mr-2"></i>
                                     <span class="small text-muted">{{category.categorycode.id}} - {{category.categorycode.specialita}}</span>
                                 </div>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Service\DemoMode;
 use Cake\Command\Command;
 use Cake\Console\Arguments;
 use Cake\Console\ConsoleIo;
@@ -18,6 +19,11 @@ class SyncOutboxCommand extends Command
 
     public function execute(Arguments $args, ConsoleIo $io): int
     {
+        if (DemoMode::isActive()) {
+            $io->out('Modalità demo attiva: nessun evento inviato.');
+            return static::CODE_SUCCESS;
+        }
+
         $syncOutbox = $this->fetchTable('SyncOutbox');
         $onlineApiUrl = rtrim((string)env('ONLINE_API_URL'), '/') . '/';
 
@@ -83,6 +89,10 @@ class SyncOutboxCommand extends Command
         ]);
 
         foreach ($items as $item) {
+            if (DemoMode::isActive()) {
+                break;
+            }
+
             $item->status = 'PROCESSING';
             $item->attempts++;
             $item->last_error = null;

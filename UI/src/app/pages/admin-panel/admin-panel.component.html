@@ -1,4 +1,29 @@
 <div class="admin-panel-page">
+    <section class="admin-card mb-4">
+        <div class="admin-card-header">
+            <div class="card-icon blue"><i class="fa fa-trophy"></i></div>
+            <div class="flex-grow-1">
+                <h4>Medaglie da ordinare</h4>
+                <p>Stima sugli iscritti attuali: un oro, un argento e un bronzo per punteggio/tempo; due bronzi per eliminazione diretta.</p>
+            </div>
+            <button class="btn btn-outline-primary btn-sm" type="button" (click)="loadMedalTotals()" [disabled]="medalLoading || isSyncing">
+                <i class="fa fa-refresh"></i> Aggiorna
+            </button>
+        </div>
+        <div class="admin-card-body">
+            <p *ngIf="medalLoading" role="status">Calcolo in corso...</p>
+            <p *ngIf="medalError" class="text-danger" role="alert">{{ medalError }}</p>
+            <ng-container *ngIf="!medalLoading && !medalError">
+                <div class="row text-center">
+                    <div class="col-6 col-md-3 mb-3"><span class="badge badge-warning">Ori</span><div class="h2 mt-2 mb-0">{{ medals.gold }}</div></div>
+                    <div class="col-6 col-md-3 mb-3"><span class="badge badge-secondary">Argenti</span><div class="h2 mt-2 mb-0">{{ medals.silver }}</div></div>
+                    <div class="col-6 col-md-3 mb-3"><span class="badge badge-light border">Bronzi</span><div class="h2 mt-2 mb-0">{{ medals.bronze }}</div></div>
+                    <div class="col-6 col-md-3 mb-3"><span class="badge badge-primary">Totale</span><div class="h2 mt-2 mb-0">{{ medals.total }}</div></div>
+                </div>
+                <p class="small text-muted mb-0">{{ medals.categories }} categorie con iscritti. Massimo 3 medaglie per palloncino, kata bambini e percorso; massimo 4 per eliminazione diretta. Iscrizioni eliminate escluse; nessuna scorta aggiunta.</p>
+            </ng-container>
+        </div>
+    </section>
     <div class="page-heading mb-4">
         <div>
             <span class="page-kicker">Amministrazione</span>
@@ -48,6 +73,35 @@
                 </div>
 
                 <div class="admin-card-body">
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <strong>Demo mode</strong>
+                            <span *ngIf="demoActive === true" class="badge badge-warning">Attiva su tutti i tatami</span>
+                            <span *ngIf="demoActive === false" class="badge badge-secondary">Disattivata</span>
+                        </div>
+                        <p *ngIf="demoActive === true" class="mt-2 mb-2">
+                            Gli invii al portale sono sospesi. Le modifiche di prova non vengono accodate.
+                        </p>
+                        <p *ngIf="demoActive === false" class="text-muted mt-2 mb-2">
+                            Usa la gara già caricata per esercitazioni senza inviare dati al portale.
+                            I dati di prova resteranno nel database locale anche dopo la disattivazione.
+                        </p>
+                        <div *ngIf="demoActive === null" class="mt-2" role="status">
+                            <span *ngIf="demoBusy">Verifica in corso…</span>
+                            <span *ngIf="demoError">{{ demoError }}
+                                <button type="button" class="btn btn-link btn-sm" (click)="loadDemoMode()">Riprova</button>
+                            </span>
+                        </div>
+                        <div *ngIf="demoActive !== null" class="mt-2">
+                            <button type="button" class="btn btn-outline-primary btn-sm"
+                                    (click)="toggleDemoMode()"
+                                    [disabled]="demoBusy || isSyncing">
+                                {{ demoActive ? 'Disattiva demo' : 'Attiva demo' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <ng-container *ngIf="demoActive === false">
                     <div class="online-notice">
                         <i class="fa fa-wifi"></i>
                         <span>Per questa operazione è necessaria una connessione Internet.</span>
@@ -81,10 +135,11 @@
                         type="button"
                         class="btn btn-primary btn-block action-button"
                         (click)="syncCompetitionData()"
-                        [disabled]="!selectedCompetitionId || isLoadingCompetitions || isSyncing">
+                        [disabled]="!selectedCompetitionId || isLoadingCompetitions || isSyncing || demoBusy">
                         <i class="fa" [ngClass]="isSyncing ? 'fa-circle-o-notch fa-spin' : 'fa-refresh'"></i>
                         {{ isSyncing ? 'Sincronizzazione in corso...' : 'Sincronizza gara' }}
                     </button>
+                    </ng-container>
                 </div>
             </div>
         </div>

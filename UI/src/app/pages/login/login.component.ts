@@ -42,6 +42,12 @@ export class LoginComponent {
                 //Salvo in sessione l'utente e il token
                 this.localStorageService.set('authToken', response.result.token);
                 this.localStorageService.set('currentUser', response.result.data);
+                const demoToken = response.result.demo_token;
+                if (typeof demoToken === 'string') {
+                  this.localStorageService.set('demoToken', demoToken);
+                } else {
+                  this.localStorageService.remove('demoToken');
+                }
               if(response.result.data.username == 'Admin'){
                 this.router.navigate(['adminpanel']);
                 this.localStorageService.set('userType', userRole.ADMIN);

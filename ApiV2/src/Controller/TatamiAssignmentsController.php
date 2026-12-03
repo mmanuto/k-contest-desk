@@ -202,7 +202,7 @@ class TatamiAssignmentsController extends ApiController
 
                     $this->TatamiAssignments->saveOrFail($assignment);
 
-                    $outbox = $this->SyncOutbox->newEntity([
+                    $outboxId = $this->SyncOutbox->enqueue([
                         'event_type' => 'CATEGORY_STATUS_UPDATED',
                         'endpoint' => 'users/updateCategoryStatus',
                         'payload' => [
@@ -215,14 +215,12 @@ class TatamiAssignmentsController extends ApiController
                         'attempts' => 0,
                     ]);
 
-                    $this->SyncOutbox->saveOrFail($outbox);
-
-                    return $outbox->id;
+                    return $outboxId;
                 }
             );
 
             $this->apiResponse['success'] = true;
-            $this->apiResponse['sync_queued'] = true;
+            $this->apiResponse['sync_queued'] = $outboxId !== null;
             $this->apiResponse['sync_outbox_id'] = $outboxId;
         } catch (\Throwable $exception) {
             $this->log(
@@ -303,7 +301,7 @@ class TatamiAssignmentsController extends ApiController
 
                 $this->TatamiAssignments->saveOrFail($assignment);
 
-                $outbox = $this->SyncOutbox->newEntity([
+                $outboxId = $this->SyncOutbox->enqueue([
                     'event_type' => 'TATAMI_ASSIGNMENT_CREATED',
                     'endpoint' => 'users/addTatamiAssignments',
                     'payload' => [
@@ -316,17 +314,15 @@ class TatamiAssignmentsController extends ApiController
                     'attempts' => 0,
                 ]);
 
-                $this->SyncOutbox->saveOrFail($outbox);
-
                 return [
                     'assignment_id' => $assignment->id,
-                    'outbox_id' => $outbox->id,
+                    'outbox_id' => $outboxId,
                 ];
             }
         );
 
         $this->apiResponse['success'] = true;
-        $this->apiResponse['sync_queued'] = true;
+        $this->apiResponse['sync_queued'] = $result['outbox_id'] !== null;
         $this->apiResponse['assignment_id'] = $result['assignment_id'];
         $this->apiResponse['sync_outbox_id'] = $result['outbox_id'];
     } catch (\Throwable $exception) {

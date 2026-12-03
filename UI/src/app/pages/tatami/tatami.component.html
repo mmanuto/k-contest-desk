@@ -562,8 +562,8 @@
                               <div class="row col-md-6"></div>
                               <div class="row col-md-6">
                                 <div *ngIf="!athlete.pool_ranking" class="row"  style="float: right;">
-                                  <button class="btn btn-danger btn-pill-action rounded-pill box-shadow px-4" (click)="deleteAthlete(athlete)"><i class="fa fa-ban"></i> Ritirato</button>
-                                  <button class="btn btn-warning btn-pill-action rounded-pill box-shadow px-4 ml-3" (click)="checkSubmit(athlete.scoreForm, athlete.id, 'min_score')"><i class="fa fa-ban"></i> Squalificato</button>
+                                  <button class="btn btn-danger btn-pill-action rounded-pill box-shadow px-4" type="button" (click)="withdrawAthlete(athlete)"><i class="fa fa-ban"></i> Ritirato</button>
+                                  <button class="btn btn-warning btn-pill-action rounded-pill box-shadow px-4 ml-3" type="button" (click)="checkSubmit(athlete.scoreForm, athlete.id, 'min_score')"><i class="fa fa-ban"></i> Squalificato</button>
                                   <button class="btn btn-primary btn-pill-action rounded-pill box-shadow px-4 ml-3" (click)="checkSubmit(athlete.scoreForm, athlete.id)"><i class="fa fa-dot-circle-o"></i> Calcola totale</button>
                                 </div>
                               </div>
@@ -612,7 +612,7 @@
                               <div class="row">
                               <div class="row col-md-6"></div>
                               <div *ngIf="!athlete.pool_ranking" class="row"  style="float: right;">
-                                <button class="btn btn-danger btn-pill-action rounded-pill box-shadow px-4" (click)="checkSubmit(athlete.scoreForm, athlete.id, 'kiken')"><i class="fa fa-ban"></i> Ritirato</button>
+                                <button class="btn btn-danger btn-pill-action rounded-pill box-shadow px-4" type="button" (click)="withdrawAthlete(athlete)"><i class="fa fa-ban"></i> Ritirato</button>
                                 <button class="btn btn-primary btn-pill-action rounded-pill box-shadow px-4 ml-3" (click)="checkSubmit(athlete.scoreForm, athlete.id)"><i class="fa fa-dot-circle-o"></i> Calcola totale</button>
                               </div>
                               </div>
@@ -696,7 +696,7 @@
 
             <div *ngIf="typeForm == prova.KUMITE || typeForm == prova.KUMITE_U12" class="text-center">
               
-               <div class="giant-score-display text-primary">{{currentMatch.score_ao}} <i *ngIf="currentMatch.senshu_ao" class="fa fa-flag ml-2" style="font-size: 0.4em; vertical-align: middle;" title="Senshu"></i></div> 
+               <div class="giant-score-display text-primary">{{currentMatch.score_ao}}</div>
 
                <p class="text-primary font-weight-bold">C: {{currentMatch.chui_1_ao ? '1C' : '--'}} {{currentMatch.chui_2_ao ? '2C' : '--'}} {{currentMatch.chui_3_ao ? '3C' : '--'}} {{currentMatch.hans_chui_ao ? 'HC' : '--'}} {{currentMatch.hans_ao ? 'H' : '--'}}</p> 
                
@@ -732,8 +732,16 @@
           </div>
           <div class="col-md-2 text-center py-4" *ngIf="typeForm == prova.KATA_ADULTI"></div>
           <div class="col-md-2 text-center py-4" *ngIf="typeForm == prova.KUMITE || typeForm == prova.KUMITE_U12">
-             
-                <i *ngIf="currentMatch.senshu_aka" class="fa fa-flag fa-lg mt-4 float-right" style="color:red"></i>
+            <div class="kumite-senshu-row">
+                <span *ngIf="currentMatch.senshu_ao" class="kumite-senshu-ao text-primary" title="Senshu AO">
+                    <i class="fa fa-flag" aria-hidden="true"></i>
+                    <span class="sr-only">Senshu AO</span>
+                </span>
+                <span *ngIf="currentMatch.senshu_aka" class="kumite-senshu-aka text-danger" title="Senshu AKA">
+                    <i class="fa fa-flag" aria-hidden="true"></i>
+                    <span class="sr-only">Senshu AKA</span>
+                </span>
+            </div>
             <div class="timer-container-light mb-4">
                 <div class="timer-val" [class.timer-alert]="countdown < 15">
                     {{ countdown | formatTime }}

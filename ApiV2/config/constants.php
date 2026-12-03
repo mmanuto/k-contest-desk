@@ -20,6 +20,7 @@ return [
     "STATUS_DOING" => 'CAT_DOING',
     "STATUS_CLOSED" => 'CAT_CLOSED',
     "STATUS_AWARD" => 'CAT_AWARD',
+    "STATUS_AWARDED" => 'CAT_AWARDED',
     // Round
     "ROUND_KATA_QUALIFICA" => 1,
     "ROUND_KATA_SPAREGGIO" => 99,    

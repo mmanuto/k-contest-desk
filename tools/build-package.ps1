@@ -192,7 +192,7 @@ Copy-DirectoryContent -Source $frontendOutput -Destination $applicationRoot
 Write-Step "Copia del backend CakePHP dal repository"
 $backendCopyArguments = @(
     "/XD", ".git", "logs", "tmp",
-    "/XF", ".env", ".env.local", "app_local.php"
+    "/XF", ".env", ".env.local", "app_local.php", "demo-mode.active", "demo-mode.lock"
 )
 Invoke-RobocopyChecked -Source $backendRoot -Destination $packagedBackend -ExtraArguments $backendCopyArguments
 

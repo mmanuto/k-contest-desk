@@ -3,6 +3,10 @@ import { trigger, state, style, transition, animate } from '@angular/animations'
 import { AppSettings } from '../../../app.settings';
 import { Settings } from '../../../app.settings.model';
 import { LocalStorageService } from 'angular-2-local-storage';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { finalize } from 'rxjs/operators';
+import { environment } from '../../../../environments/environment';
 
 import { MenuService } from '../menu/menu.service';
 
@@ -27,9 +31,11 @@ export class HeaderComponent implements OnInit {
   public settings: Settings;
   public menuItems: Array<any>;
   public currentUser;
+  public loggingOut = false;
 
 
-  constructor(public appSettings: AppSettings, public menuService: MenuService, protected localStorageService: LocalStorageService) {
+  constructor(public appSettings: AppSettings, public menuService: MenuService, protected localStorageService: LocalStorageService,
+    private http: HttpClient, private router: Router) {
     this.settings = this.appSettings.settings;
     this.menuItems = this.menuService.getHorizontalMenuItems();
     this.currentUser = this.localStorageService.get('currentUser');
@@ -39,15 +45,23 @@ export class HeaderComponent implements OnInit {
     this.currentUser = this.localStorageService.get('currentUser');
   }
 
-  /*logout() {
-    this.storageService.remove('authToken');
-
-    this.storageService.remove('currentUser');
-    this.storageService.remove('userType');
-
-    this.router.navigate(['register']);
-  }*/
-
+  logout(event: Event) {
+    event.preventDefault();
+    if (this.loggingOut) { return; }
+    this.loggingOut = true;
+    const token = this.localStorageService.get('demoToken');
+    const finish = () => {
+      ['authToken', 'currentUser', 'userType', 'demoToken'].forEach(key => this.localStorageService.remove(key));
+      this.loggingOut = false;
+      this.router.navigate(['/login']);
+    };
+    if (typeof token !== 'string' || !token) {
+      finish();
+      return;
+    }
+    this.http.post(environment.BASEAPPURL + 'users/logout', {demo_token: token})
+      .pipe(finalize(finish)).subscribe({error: () => {}});
+  }
 
   public closeSubMenus() {
     let menu = document.querySelector("#menu0");

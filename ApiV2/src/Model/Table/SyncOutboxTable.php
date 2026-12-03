@@ -19,6 +19,15 @@ class SyncOutboxTable extends Table
         $this->addBehavior('Timestamp');
     }
 
+    public function enqueue(array $event): ?int
+    {
+        if (\App\Service\DemoMode::isActive()) {
+            return null;
+        }
+        $saved = $this->saveOrFail($this->newEntity($event));
+        return (int)$saved->id;
+    }
+
     public function validationDefault(Validator $validator): Validator
     {
         $validator

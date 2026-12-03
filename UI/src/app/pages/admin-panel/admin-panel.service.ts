@@ -15,6 +15,14 @@ export class AdminPanelService {
 
     }
 
+    getDemoMode(){
+        return this.http.get(environment.BASEAPPURL + 'sync-mode/status');
+    }
+
+    setDemoMode(active: boolean, demoToken: string){
+        return this.http.post(environment.BASEAPPURL + 'sync-mode/' + (active ? 'enable' : 'disable'), {demo_token: demoToken});
+    }
+
     getOnlineCompetitions(){
         return this.http.post(environment.ISCRIZIONI_URL + 'competitions/getCompetitions', {});
     }
@@ -59,4 +67,4 @@ export class AdminPanelService {
         responseType: 'blob' // Dice ad Angular che ci aspettiamo un file binario
         });
     }
-} 
+}

@@ -426,5 +426,12 @@ return [
      */
     'Session' => [
         'defaults' => 'php',
+        'cookie' => 'kcontest_desk',
+        'ini' => [
+            'session.cookie_path' => '/',
+            'session.cookie_httponly' => true,
+            'session.cookie_samesite' => 'Lax',
+            'session.use_strict_mode' => true,
+        ],
     ],
 ];

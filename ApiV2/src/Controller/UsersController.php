@@ -107,7 +107,7 @@ class UsersController extends ApiController
     }
 
     public function login(){
-
+        $this->request->allowMethod(['post']);
         $entity = $this->Users->newEntity($this->request->getData());
     
         $user = $this->Users->find()
@@ -124,6 +124,15 @@ class UsersController extends ApiController
             return;
         }
     
+        $session = $this->request->getSession();
+        $session->renew();
+        $session->delete('DemoAuth');
+        if ((int)$user->is_admin === 1) {
+            $token = bin2hex(random_bytes(32));
+            $session->write('DemoAuth', ['user_id' => $user->id, 'token' => $token]);
+            $this->apiResponse['demo_token'] = $token;
+        }
+
         $this->apiResponse['data'] = $user;
         $this->apiResponse['success'] = true;
         $this->apiResponse['message'] = 'Logged in successfully.';
@@ -132,6 +141,19 @@ class UsersController extends ApiController
             
     }
 
+
+    public function logout()
+    {
+        $this->request->allowMethod(['post']);
+        $session = $this->request->getSession();
+        $token = $this->request->getData('demo_token');
+        $expected = $session->read('DemoAuth.token');
+        if (is_string($expected) && is_string($token) && hash_equals($expected, $token)) {
+            $session->destroy();
+        }
+
+        $this->apiResponse['success'] = true;
+    }
 
     public function updateUserData(){
         $data = $this->request->getData();

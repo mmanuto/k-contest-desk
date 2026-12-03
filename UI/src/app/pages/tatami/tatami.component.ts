@@ -196,19 +196,29 @@ export class TatamiComponent {
     
   }
 
-  deleteAthlete(athlete){
-
-    let request = {
-      athlete_inscription_id: athlete.athlete_inscription_id,
-      categorycode_id: athlete.categorycode_id,
-      id: athlete.id
+  withdrawAthlete(athlete) {
+    const categoryId = this.selectedCategory.categorycode_id;
+    const inscriptionId = athlete.athlete_inscription_id;
+    if (!inscriptionId) {
+      this.toastrService.error('Impossibile identificare l’iscrizione dell’atleta.');
+      return;
     }
 
-    this.tatamiService.deleteInscription(request).subscribe((response:any) => {
-        if(response.result.success){
+    this.tatamiService.deleteInscription({
+      id: inscriptionId,
+      categorycode_id: categoryId
+    }).subscribe({
+      next: (response: any) => {
+        if (!response.result.success) {
+          this.toastrService.error(response.result.message || 'Impossibile registrare il ritiro.');
+          return;
+        }
+        if (this.selectedCategory?.categorycode_id === categoryId) {
           this.getCategoryState();
         }
-      })
+      },
+      error: () => this.toastrService.error('Impossibile registrare il ritiro.')
+    });
   }
 
   //funzione richiamata da dangerModal, modifica punteggio già salvato
@@ -229,10 +239,8 @@ export class TatamiComponent {
   saveJudgeScore(form: FormGroup, athleteId, type = null){
 
     if(type == 'min_score'){
-      if(this.typeForm == 'KIA'){
+      if(form.contains('referee_5')){
         this.patchKataForm(form, 5.0);
-      }else if(this.typeForm == 'PER'){
-        this.patchPercorsoForm(form);
       }else{
         this.patchBambiniForm(form, 5.0);
       }
@@ -729,7 +737,7 @@ calculateRoundRobinStandings() {
       referee_1: value,
       referee_2: value,
       referee_3: value,
-      penalty: 0 // Resetta penalità
+      penalties_points: 0
     });
   }
 
@@ -741,15 +749,6 @@ calculateRoundRobinStandings() {
       referee_3: value,
       referee_4: value,
       referee_5: value
-    });
-  }
-
-  private patchPercorsoForm(form: FormGroup) {
-    form.patchValue({
-      minutes: 0,
-      seconds: 0,
-      milliseconds: 0,
-      penalty: 0
     });
   }
 

@@ -546,7 +546,6 @@ a.text-decoration-none:hover {
 
     .timer-alert {
       color: #dc3545 !important;
-      animation: blink-timer 1s infinite;
     }
 
     @keyframes blink-timer {
@@ -703,6 +702,20 @@ a.text-decoration-none:hover {
 }
 
 /* 6. TIMER COCKPIT */
+.kumite-senshu-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr;
+    height: 5rem;
+    align-items: center;
+    justify-items: center;
+    font-size: 2.4rem;
+    line-height: 1;
+}
+
+.kumite-senshu-ao { grid-area: 1 / 1; }
+.kumite-senshu-aka { grid-area: 1 / 2; }
+
 .timer-container-light {
     //background: #ffffff;
     //border-radius: 25px;
@@ -719,7 +732,6 @@ a.text-decoration-none:hover {
         
         &.timer-alert {
             color: #f5365c !important;
-            animation: pulse-light-red 1s infinite;
         }
     }
 }

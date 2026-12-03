@@ -54,6 +54,7 @@ export const verticalMenuItems = [
 ]
 
 export const horizontalMenuItems = [ 
+    new Menu (150, 'Premiazioni', '/premiazioni', null, 'trophy', null, false, 0, userRole.ADMIN),
     new Menu (1, 'Categorie', '/categories', null, 'users', null, false, 0, userRole.ADMIN),
     new Menu (2, 'Admin', '/adminpanel', null, 'users', null, false, 0, userRole.ADMIN),
     new Menu (3, 'Atleti', '/athlete-list', null, 'users', null, false, 0, userRole.ADMIN)
